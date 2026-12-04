@@ -13,11 +13,13 @@ import { DEFAULT_PAGE_SIZE, STATUS_LABELS } from '../constants'
 import {
   useCreateTicketMutation,
   useDeleteTicketMutation,
+  useGetTicketSummaryQuery,
   useGetTicketsQuery,
   useUpdateTicketMutation,
 } from '../services'
 import type { BreadcrumbContext } from '../types'
 import CreateTicketModal from './CreateTicketModal'
+import SummaryCards from './SummaryCards'
 import TicketDetailModal from './TicketDetailModal'
 import TicketTable from './TicketTable'
 
@@ -61,6 +63,13 @@ const HomeDashboard = () => {
     }, 250)
     return () => window.clearTimeout(timer)
   }, [searchInput])
+
+  const {
+    data: summaryData,
+    isLoading: isSummaryLoading,
+    isError: isSummaryError,
+    refetch: refetchSummary,
+  } = useGetTicketSummaryQuery()
 
   const {
     data: ticketsData,
@@ -195,7 +204,12 @@ const HomeDashboard = () => {
         </button>
       </header>
 
-      
+      <SummaryCards
+        summary={summaryData}
+        isLoading={isSummaryLoading}
+        isError={isSummaryError}
+        onRetry={() => refetchSummary()}
+      />
 
 
       <TicketTable
