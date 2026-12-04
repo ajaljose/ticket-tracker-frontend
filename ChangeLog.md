@@ -1,0 +1,11 @@
+## [0.0.1] 04-Dec-2026
+### Added
+
+- Added Redux Toolkit for state management and integrated it with the application.
+- Implemented a new routing structure using React Router.
+- Created a custom loader component and error boundary for better user experience.
+- Established a common services slice for managing modals and toast notifications.
+- Developed a dashboard component with breadcrumb navigation.
+- Introduced base API service with error handling and response parsing.
+- Configured Tailwind CSS for styling and improved overall UI.
+- Removed unused files and organized the project structure for better maintainability.
