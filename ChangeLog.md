@@ -9,3 +9,9 @@
 - Introduced base API service with error handling and response parsing.
 - Configured Tailwind CSS for styling and improved overall UI.
 - Removed unused files and organized the project structure for better maintainability.
+## [1.0.0] 04-Dec-2026
+### Added
+- Front end UI completed
+- Add ticket management features and UI components
+- Introduced SummaryCards components for enhanced ticket viewing and summary display.
+- Updated API service to include ticket-related endpoints for fetching, creating, updating, and deleting tickets.
