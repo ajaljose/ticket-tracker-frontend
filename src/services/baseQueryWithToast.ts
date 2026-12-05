@@ -2,13 +2,12 @@ import type {
   BaseQueryFn,
   FetchBaseQueryMeta,
 } from '@reduxjs/toolkit/query'
-import { getBaseQuery, type CustomFetchArgs } from '@/utils/https'
+import {
+  extractApiErrorMessage,
+  getBaseQuery,
+  type CustomFetchArgs,
+} from '@/utils/https'
 import { setToastAction } from '@/pages/common-services/slice'
-
-interface ErrorPayload {
-  message?: string
-  error?: string
-}
 
 export const baseQueryWithToast: BaseQueryFn<
   string | CustomFetchArgs,
@@ -21,7 +20,7 @@ export const baseQueryWithToast: BaseQueryFn<
   const result = await baseQuery(args, api, extraOptions)
 
   if (result.error) {
-    const errorObj = result.error as { status?: number; data?: ErrorPayload }
+    const errorObj = result.error as { status?: number; data?: unknown }
     const status = errorObj.status
     const data = errorObj.data
 
@@ -30,7 +29,7 @@ export const baseQueryWithToast: BaseQueryFn<
         setToastAction({
           open: true,
           variant: 'warning',
-          message: data?.message || data?.error || 'Something went wrong',
+          message: extractApiErrorMessage(data, 'Something went wrong'),
         })
       )
     } else {
@@ -38,7 +37,7 @@ export const baseQueryWithToast: BaseQueryFn<
         setToastAction({
           open: true,
           variant: 'error',
-          message: data?.message || 'Unauthorized',
+          message: extractApiErrorMessage(data, 'Unauthorized'),
         })
       )
     }

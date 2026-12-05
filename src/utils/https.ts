@@ -5,6 +5,50 @@ import {
   type FetchBaseQueryMeta,
 } from '@reduxjs/toolkit/query/react'
 
+export const extractApiErrorMessage = (
+  data: unknown,
+  fallback = 'Something went wrong'
+): string => {
+  if (typeof data !== 'object' || data === null) {
+    return fallback
+  }
+
+  const payload = data as {
+    message?: unknown
+    error?: unknown
+    detail?: unknown
+    title?: unknown
+    errors?: Record<string, unknown>
+  }
+
+  if (payload.errors && typeof payload.errors === 'object') {
+    const firstMessages = Object.values(payload.errors)
+      .flatMap((entry) => (Array.isArray(entry) ? entry : [entry]))
+      .filter(
+        (msg): msg is string => typeof msg === 'string' && msg.trim().length > 0
+      )
+
+    if (firstMessages.length > 0) {
+      return firstMessages.join(' ')
+    }
+  }
+
+  if (typeof payload.detail === 'string' && payload.detail.trim()) {
+    return payload.detail
+  }
+  if (typeof payload.message === 'string' && payload.message.trim()) {
+    return payload.message
+  }
+  if (typeof payload.error === 'string' && payload.error.trim()) {
+    return payload.error
+  }
+  if (typeof payload.title === 'string' && payload.title.trim()) {
+    return payload.title
+  }
+
+  return fallback
+}
+
 interface BaseQueryExtra {
   handleUnauthorized?: (error: unknown) => void | Promise<void>
 }
@@ -74,7 +118,10 @@ export const getBaseQuery = (): BaseQueryFn<
       return handleBinaryResponse(() => response.text())
     }
 
-    if (contentType.includes('application/json')) {
+    if (
+      contentType.includes('application/json') ||
+      contentType.includes('application/problem+json')
+    ) {
       return asJSON()
     }
 

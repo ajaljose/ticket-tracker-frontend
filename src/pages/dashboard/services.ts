@@ -5,9 +5,125 @@ import type {
   Ticket,
   TicketListParams,
   TicketListResponse,
+  TicketPriority,
+  TicketStatus,
   TicketSummary,
   UpdateTicketRequest,
 } from '@/types'
+
+interface BackendTicketResponse {
+  id: number
+  title: string
+  description?: string | null
+  status: string
+  priority: TicketPriority
+  createdAt?: string
+  updatedAt?: string
+  created_at?: string
+  updated_at?: string
+}
+
+interface BackendTicketListResponse {
+  items: BackendTicketResponse[]
+  totalCount: number
+  page: number
+  pageSize: number
+  totalPages: number
+}
+
+interface BackendTicketSummaryResponse {
+  totalTickets: number
+  byStatus: {
+    open?: number
+    'in-progress'?: number
+    resolved?: number
+  }
+  byPriority: {
+    low?: number
+    medium?: number
+    high?: number
+  }
+}
+
+const toBackendStatus = (status: TicketStatus): string => {
+  switch (status) {
+    case 'in_progress':
+      return 'in-progress'
+    case 'closed':
+      return 'resolved'
+    default:
+      return status
+  }
+}
+
+const fromBackendStatus = (status: string): TicketStatus => {
+  switch (status) {
+    case 'in-progress':
+    case 'in_progress':
+      return 'in_progress'
+    case 'resolved':
+    case 'closed':
+      return 'closed'
+    default:
+      return 'open'
+  }
+}
+
+const mapTicket = (raw: BackendTicketResponse): Ticket => ({
+  id: raw.id,
+  title: raw.title,
+  description: raw.description ?? '',
+  status: fromBackendStatus(raw.status),
+  priority: raw.priority,
+  created_at: raw.created_at ?? raw.createdAt ?? '',
+  updated_at: raw.updated_at ?? raw.updatedAt ?? '',
+})
+
+const mapTicketListResponse = (
+  raw: TicketListResponse | BackendTicketListResponse
+): TicketListResponse => {
+  if ('data' in raw) {
+    return {
+      ...raw,
+      data: raw.data.map(mapTicket),
+    }
+  }
+
+  const total = raw.totalCount ?? 0
+  const pageSize = raw.pageSize || 10
+  const totalPages = raw.totalPages > 0 ? raw.totalPages : 1
+  const page = raw.page || 1
+
+  return {
+    data: (raw.items ?? []).map(mapTicket),
+    total,
+    page,
+    pageSize,
+    totalPages,
+    hasNext: raw.totalPages > 0 && page < raw.totalPages,
+    hasPrev: page > 1,
+  }
+}
+
+const mapTicketSummaryResponse = (
+  raw: TicketSummary | BackendTicketSummaryResponse
+): TicketSummary => {
+  if ('total' in raw) {
+    return raw
+  }
+
+  return {
+    total: raw.totalTickets ?? 0,
+    open: raw.byStatus?.open ?? 0,
+    in_progress: raw.byStatus?.['in-progress'] ?? 0,
+    closed: raw.byStatus?.resolved ?? 0,
+    byPriority: {
+      low: raw.byPriority?.low ?? 0,
+      medium: raw.byPriority?.medium ?? 0,
+      high: raw.byPriority?.high ?? 0,
+    },
+  }
+}
 
 export const dashBoardApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
@@ -18,7 +134,7 @@ export const dashBoardApi = baseApi.injectEndpoints({
           pageSize,
         }
         if (status && status !== 'all') {
-          params.status = status
+          params.status =  status
         }
         if (search && search.trim()) {
           params.search = search.trim()
@@ -30,6 +146,7 @@ export const dashBoardApi = baseApi.injectEndpoints({
           params,
         }
       },
+      transformResponse: mapTicketListResponse,
       providesTags: (result) =>
         result
           ? [
@@ -47,6 +164,7 @@ export const dashBoardApi = baseApi.injectEndpoints({
         url: API_URL.TICKETS.BY_ID(id),
         method: REQUEST_METHOD.GET,
       }),
+      transformResponse: mapTicket,
       providesTags: (_result, _error, id) => [{ type: API_TAGS.TICKETS, id }],
     }),
 
@@ -55,6 +173,7 @@ export const dashBoardApi = baseApi.injectEndpoints({
         url: API_URL.TICKETS.SUMMARY,
         method: REQUEST_METHOD.GET,
       }),
+      transformResponse: mapTicketSummaryResponse,
       providesTags: [API_TAGS.TICKET_SUMMARY],
     }),
 
@@ -62,8 +181,13 @@ export const dashBoardApi = baseApi.injectEndpoints({
       query: (body) => ({
         url: API_URL.TICKETS.BASE,
         method: REQUEST_METHOD.POST,
-        body,
+        body: {
+          title: body.title,
+          description: body.description?.trim() ? body.description.trim() : null,
+          priority: body.priority,
+        },
       }),
+      transformResponse: mapTicket,
       invalidatesTags: [
         { type: API_TAGS.TICKETS, id: 'LIST' },
         API_TAGS.TICKET_SUMMARY,
@@ -74,8 +198,17 @@ export const dashBoardApi = baseApi.injectEndpoints({
       query: ({ id, ...body }) => ({
         url: API_URL.TICKETS.BY_ID(id),
         method: REQUEST_METHOD.PUT,
-        body,
+        body: {
+          title: body.title,
+          description: body.description?.trim() ? body.description.trim() : null,
+          status:
+            body.status 
+              ? toBackendStatus(body.status)
+              : body.status,
+          priority: body.priority,
+        },
       }),
+      transformResponse: mapTicket,
       invalidatesTags: (_result, _error, { id }) => [
         { type: API_TAGS.TICKETS, id },
         { type: API_TAGS.TICKETS, id: 'LIST' },
@@ -88,6 +221,7 @@ export const dashBoardApi = baseApi.injectEndpoints({
         url: API_URL.TICKETS.BY_ID(id),
         method: REQUEST_METHOD.DELETE,
       }),
+      transformResponse: (_response, _meta, id) => ({ success: true, id }),
       invalidatesTags: (_result, _error, id) => [
         { type: API_TAGS.TICKETS, id },
         { type: API_TAGS.TICKETS, id: 'LIST' },

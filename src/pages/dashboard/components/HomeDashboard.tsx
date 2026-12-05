@@ -11,12 +11,14 @@ import type {
 } from '@/types'
 import { DEFAULT_PAGE_SIZE, STATUS_LABELS } from '../constants'
 import {
+  dashBoardApi,
   useCreateTicketMutation,
   useDeleteTicketMutation,
   useGetTicketSummaryQuery,
   useGetTicketsQuery,
   useUpdateTicketMutation,
 } from '../services'
+import { extractApiErrorMessage } from '@/utils/https'
 import type { BreadcrumbContext } from '../types'
 import CreateTicketModal from './CreateTicketModal'
 import SummaryCards from './SummaryCards'
@@ -24,16 +26,8 @@ import TicketDetailModal from './TicketDetailModal'
 import TicketTable from './TicketTable'
 
 const extractErrorMessage = (error: unknown, fallback: string): string => {
-  if (
-    typeof error === 'object' &&
-    error !== null &&
-    'data' in error &&
-    typeof error.data === 'object' &&
-    error.data !== null &&
-    'message' in error.data &&
-    typeof error.data.message === 'string'
-  ) {
-    return error.data.message
+  if (typeof error === 'object' && error !== null && 'data' in error) {
+    return extractApiErrorMessage(error.data, fallback)
   }
   return fallback
 }
@@ -131,7 +125,20 @@ const HomeDashboard = () => {
   const handleStatusChange = async (ticketId: number, status: TicketStatus) => {
     setUpdatingTicketId(ticketId)
     try {
-      await updateTicket({ id: ticketId, status }).unwrap()
+      const targetTicket =
+        ticketsData?.data.find((item) => item.id === ticketId) ??
+        (await dispatch(
+          dashBoardApi.endpoints.getTicketById.initiate(ticketId)
+        ).unwrap())
+
+      await updateTicket({
+        id: ticketId,
+        title: targetTicket.title,
+        description: targetTicket.description,
+        status,
+        priority: targetTicket.priority,
+      }).unwrap()
+
       dispatch(
         setToastAction({
           open: true,
