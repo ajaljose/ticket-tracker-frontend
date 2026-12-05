@@ -15,3 +15,6 @@
 - Add ticket management features and UI components
 - Introduced SummaryCards components for enhanced ticket viewing and summary display.
 - Updated API service to include ticket-related endpoints for fetching, creating, updating, and deleting tickets.
+## [1.0.1] 05-Dec-2026
+### Changed
+- Refactor ticket handling and error extraction in dashboard api components
